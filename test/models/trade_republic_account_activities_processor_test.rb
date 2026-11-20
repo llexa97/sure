@@ -110,6 +110,23 @@ class TradeRepublicAccountActivitiesProcessorTest < ActiveSupport::TestCase
     assert_not trade.entryable.security.offline?
   end
 
+  test "trades stay on the security the user remapped the position to" do
+    Security.stubs(:search_provider).returns([])
+    event = order_execution_detail(event_id: "evt_remapped", quantity: "2", isin: "DE000BASF111", amount: "90.24")
+      .deep_merge(detail: { symbol: "BAS", exchange_slug: "XETR", name: "BASF" })
+    import_event(event)
+    provider_security = find_trade("trade_republic_event_evt_remapped").entryable.security
+
+    chosen = Security.create!(ticker: "BASX", exchange_operating_mic: "XPAR", name: "BASF Paris")
+    @account.holdings.create!(
+      security: provider_security, date: Date.new(2026, 7, 15), qty: 2, price: 45.12, amount: 90.24, currency: "EUR"
+    ).remap_security!(chosen)
+
+    import_event(event)
+
+    assert_equal chosen, find_trade("trade_republic_event_evt_remapped").entryable.security
+  end
+
   test "trade with symbol in detail resolves sold ISIN to exchange ticker" do
     Security.stubs(:search_provider).returns([])
 

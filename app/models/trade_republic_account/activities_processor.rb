@@ -85,6 +85,22 @@ class TradeRepublicAccount::ActivitiesProcessor
       "trade_republic_items.activities.labels"
     end
 
+    # A position the user remapped keeps Trade Republic's listing in
+    # provider_security_id. Its trades follow the user's choice, otherwise each
+    # sync moves them back and the listing reappears next to the remapped row.
+    def user_remapped_security_for(security)
+      @user_remapped_securities ||= {}
+      return @user_remapped_securities[security.id] if @user_remapped_securities.key?(security.id)
+
+      remapped_id = account.holdings
+        .where(security_locked: true, provider_security_id: security.id)
+        .where.not(security_id: security.id)
+        .order(date: :desc)
+        .pick(:security_id)
+
+      @user_remapped_securities[security.id] = remapped_id ? Security.find(remapped_id) : security
+    end
+
     def t(key, **options)
       I18n.t(key, scope: i18n_scope, **options)
     end
@@ -350,6 +366,7 @@ class TradeRepublicAccount::ActivitiesProcessor
       )
       return false unless security
 
+      security = user_remapped_security_for(security)
       is_buy = quantity.positive?
       signed_quantity = quantity # Bridge reports sells as negative quantities already
 
