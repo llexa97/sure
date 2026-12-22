@@ -19,6 +19,8 @@
             <%= tag.p (gocardless_item.institution_name || gocardless_item.name), class: "font-medium text-primary" %>
             <% if gocardless_item.scheduled_for_deletion? %>
               <p class="text-destructive text-sm animate-pulse">Suppression en cours…</p>
+            <% elsif gocardless_item.requires_update? %>
+              <p class="text-warning text-sm"><%= t(".reconnect_required") %></p>
             <% end %>
           </div>
           <% if gocardless_item.syncing? %>
@@ -40,6 +42,17 @@
 
       <% if Current.user&.admin? %>
         <div class="flex items-center gap-2">
+          <% if gocardless_item.requires_update? && !gocardless_item.scheduled_for_deletion? %>
+            <%= render DS::Button.new(
+              icon: "link",
+              variant: "icon",
+              href: reconnect_gocardless_item_path(gocardless_item),
+              title: t(".reconnect"),
+              aria: { label: t(".reconnect") },
+              form: { data: { turbo: false } }
+            ) %>
+          <% end %>
+
           <%= icon(
             "refresh-cw",
             as_button: true,
@@ -47,6 +60,14 @@
           ) %>
 
           <%= render DS::Menu.new do |menu| %>
+            <% if gocardless_item.accounts_pending_setup? %>
+              <% menu.with_item(
+                variant: "link",
+                text: t(".setup_accounts"),
+                icon: "settings",
+                href: setup_accounts_gocardless_item_path(gocardless_item)
+              ) %>
+            <% end %>
             <% menu.with_item(
               variant: "button",
               text: "Supprimer",

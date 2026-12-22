@@ -1,0 +1,15 @@
+---
+en:
+  gocardless_items:
+    callback:
+      cancelled: "The bank connection was not completed. You can try again from the accounts page."
+      import_failed: "Could not retrieve accounts from GoCardless."
+      not_found: "GoCardless connection not found."
+      reconnected: "Back from your bank. Your accounts are now syncing."
+    gocardless_item:
+      reconnect: "Reconnect GoCardless"
+      reconnect_required: "Reconnect required"
+      setup_accounts: "Set up accounts"
+    reconnect:
+      failed: "GoCardless reconnection failed: %{message}"
+      not_configured: "GoCardless is not configured."

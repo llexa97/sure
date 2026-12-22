@@ -1,6 +1,6 @@
 class GocardlessItemsController < ApplicationController
   before_action :require_admin!
-  before_action :set_gocardless_item, only: %i[destroy sync setup_accounts complete_account_setup]
+  before_action :set_gocardless_item, only: %i[destroy sync reconnect setup_accounts complete_account_setup]
 
   def new
     @country = params[:country].presence || Current.family.country.presence || "FR"
@@ -19,42 +19,52 @@ class GocardlessItemsController < ApplicationController
     return redirect_to settings_providers_path, alert: "GoCardless is not configured" unless provider
 
     country = params.require(:country).to_s.upcase
-    institution_id = params.require(:institution_id)
-    institution = provider.get_institution(institution_id)
-    reference = SecureRandom.uuid
+    institution = provider.get_institution(params.require(:institution_id))
+    bank_session = start_bank_session(provider, institution)
 
-    body = {
-      redirect_url: callback_gocardless_items_url(ref: reference),
-      institution_id: institution_id,
-      max_historical_days: special_continuous_access_bank?(institution_id) ? 90 : (institution[:transaction_total_days].presence || 90),
-      access_valid_for_days: institution[:max_access_valid_for_days].presence || 90,
-      user_language: I18n.locale.to_s.split("-").first,
-      reference: reference,
-      redirect_immediate: false,
-      account_selection: Array(institution[:supported_features]).include?("account_selection")
-    }
-
-    requisition = begin
-      provider.init_session(**body)
-    rescue Provider::Gocardless::GocardlessError
-      provider.init_session(**body.merge(max_historical_days: 89, access_valid_for_days: 90))
-    end
-
-    Current.family.create_gocardless_item!(institution: institution, country_code: country, requisition: requisition, reference: reference)
-    redirect_to requisition[:link], allow_other_host: true
+    Current.family.create_gocardless_item!(institution: institution, country_code: country, **bank_session)
+    redirect_to bank_session[:requisition][:link], allow_other_host: true
   rescue Provider::Gocardless::GocardlessError => e
     redirect_to new_gocardless_item_path(country: params[:country]), alert: "GoCardless error: #{e.message}"
   end
 
+  # Renews an expired bank consent on the existing item, so its accounts stay linked.
+  def reconnect
+    return redirect_to accounts_path unless @gocardless_item.requires_update?
+
+    provider = Provider::GocardlessAdapter.build_provider
+    return redirect_to settings_providers_path, alert: t(".not_configured") unless provider
+
+    institution = provider.get_institution(@gocardless_item.institution_id)
+    bank_session = start_bank_session(provider, institution)
+
+    @gocardless_item.renew_requisition!(**bank_session)
+    redirect_to bank_session[:requisition][:link], allow_other_host: true
+  rescue Provider::Gocardless::GocardlessError => e
+    redirect_to accounts_path, alert: t(".failed", message: e.message)
+  end
+
   def callback
-    item = Current.family.gocardless_items.order(created_at: :desc).find_by(reference: params[:ref]) || Current.family.gocardless_items.order(created_at: :desc).first
-    return redirect_to accounts_path, alert: "GoCardless connection not found" unless item
+    item = Current.family.gocardless_items.active.find_by(reference: callback_reference) if callback_reference
+    return redirect_to accounts_path, alert: t(".not_found") unless item
+
+    if params[:error].present?
+      item.requires_update!
+      return redirect_to accounts_path, alert: t(".cancelled")
+    end
+
+    # A single background sync keeps us within the bank's daily API quota and
+    # records the outcome on the connection card.
+    if item.accounts.any?
+      item.sync_later
+      return redirect_to accounts_path, notice: t(".reconnected")
+    end
 
     result = item.import_latest_gocardless_data
     if result[:success]
       redirect_to setup_accounts_gocardless_item_path(item), notice: "GoCardless connection linked. Select accounts to import."
     else
-      redirect_to accounts_path, alert: result[:error]
+      redirect_to accounts_path, alert: result[:error] || t(".import_failed")
     end
   end
 
@@ -121,6 +131,36 @@ class GocardlessItemsController < ApplicationController
   private
     def set_gocardless_item
       @gocardless_item = Current.family.gocardless_items.find(params[:id])
+    end
+
+    # GoCardless may append its own query string to a redirect URL that already
+    # has one, so keep only the leading UUID.
+    def callback_reference
+      params[:ref].to_s[/\A\h{8}(?:-\h{4}){3}-\h{12}/]
+    end
+
+    def start_bank_session(provider, institution)
+      reference = SecureRandom.uuid
+      access_valid_for_days = (institution[:max_access_valid_for_days].presence || 90).to_i
+      body = {
+        redirect_url: callback_gocardless_items_url(ref: reference),
+        institution_id: institution[:id],
+        max_historical_days: special_continuous_access_bank?(institution[:id]) ? 90 : (institution[:transaction_total_days].presence || 90),
+        access_valid_for_days: access_valid_for_days,
+        user_language: I18n.locale.to_s.split("-").first,
+        reference: reference,
+        redirect_immediate: false,
+        account_selection: Array(institution[:supported_features]).include?("account_selection")
+      }
+
+      requisition = begin
+        provider.init_session(**body)
+      rescue Provider::Gocardless::GocardlessError
+        access_valid_for_days = 90
+        provider.init_session(**body.merge(max_historical_days: 89, access_valid_for_days: access_valid_for_days))
+      end
+
+      { requisition: requisition, reference: reference, access_valid_for_days: access_valid_for_days }
     end
 
     def suggested_accountable_type(provider_account)

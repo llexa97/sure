@@ -9,7 +9,7 @@ module Family::GocardlessConnectable
     Provider::GocardlessAdapter.configured?
   end
 
-  def create_gocardless_item!(institution:, country_code:, requisition:, reference: nil)
+  def create_gocardless_item!(institution:, country_code:, requisition:, reference: nil, access_valid_for_days: 90)
     gocardless_items.create!(
       name: institution[:name].presence || "GoCardless Connection",
       country_code: country_code,
@@ -21,7 +21,7 @@ module Family::GocardlessConnectable
       reference: reference || requisition[:reference],
       raw_institution_payload: institution,
       raw_payload: requisition,
-      access_expires_at: 90.days.from_now
+      access_expires_at: access_valid_for_days.days.from_now
     )
   end
 end

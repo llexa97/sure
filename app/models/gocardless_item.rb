@@ -25,6 +25,35 @@ class GocardlessItem < ApplicationRecord
     Provider::GocardlessAdapter.build_provider
   end
 
+  # The status stays requires_update until an import confirms the bank approved
+  # the new requisition, so an abandoned attempt can be retried.
+  def renew_requisition!(requisition:, reference:, access_valid_for_days:)
+    update!(
+      requisition_id: requisition[:id],
+      agreement_id: requisition[:agreement],
+      reference: reference,
+      raw_payload: requisition,
+      access_expires_at: access_valid_for_days.days.from_now
+    )
+  end
+
+  # A renewed requisition may expose the same bank account under a new id. Match
+  # on IBAN and currency so the existing account link survives; when several
+  # accounts qualify, match none rather than risk mixing up their transactions.
+  # The IBAN is compared in Ruby because its encryption is non-deterministic.
+  def find_renewed_account(iban:, currency:, current_account_ids:)
+    return if iban.blank?
+
+    candidates = gocardless_accounts.where.not(account_id: current_account_ids).select do |account|
+      account.iban == iban && (currency.blank? || account.currency == currency)
+    end
+    candidates.first if candidates.one?
+  end
+
+  def accounts_pending_setup?
+    gocardless_accounts.where.missing(:account_provider).exists?
+  end
+
   def import_latest_gocardless_data(sync: nil)
     GocardlessItem::Importer.new(self, gocardless_provider: provider, sync: sync).import
   end

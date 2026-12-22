@@ -23,9 +23,10 @@ class GocardlessItem::Importer
     accounts_failed = 0
     transactions_failed = 0
 
-    Array(requisition[:accounts]).each do |account_id|
+    account_ids = Array(requisition[:accounts]).map(&:to_s)
+    account_ids.each do |account_id|
       begin
-        account = import_account(account_id)
+        account = import_account(account_id, current_account_ids: account_ids)
         accounts_updated += 1
         if account.current_account.present?
           tx_result = import_transactions(account)
@@ -46,12 +47,20 @@ class GocardlessItem::Importer
   end
 
   private
-    def import_account(account_id)
+    def import_account(account_id, current_account_ids:)
       metadata = gocardless_provider.get_account_metadata(account_id)
       details = gocardless_provider.get_account_details(account_id)
       balances = gocardless_provider.get_account_balances(account_id)
 
-      account = gocardless_item.gocardless_accounts.find_or_initialize_by(account_id: account_id.to_s)
+      identity = details[:account].to_h.merge(metadata.to_h.compact_blank)
+      account = gocardless_item.gocardless_accounts.find_by(account_id: account_id) ||
+        gocardless_item.find_renewed_account(
+          iban: identity[:iban],
+          currency: identity[:currency],
+          current_account_ids: current_account_ids
+        ) ||
+        gocardless_item.gocardless_accounts.build
+      account.account_id = account_id
       account.name = "GoCardless Account" if account.name.blank?
       account.save! if account.new_record?
       account.upsert_gocardless_snapshot!(metadata: metadata, details: details, balances: balances)

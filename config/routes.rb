@@ -287,6 +287,7 @@ Rails.application.routes.draw do
     end
     member do
       post :sync
+      post :reconnect
       get :setup_accounts
       post :complete_account_setup
     end
