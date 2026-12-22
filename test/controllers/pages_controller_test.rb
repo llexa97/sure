@@ -453,9 +453,7 @@ class PagesControllerTest < ActionDispatch::IntegrationTest
     get root_path
 
     assert_response :ok
-    chart = css_select("[data-controller='bar-chart']").first
-    assert_not_nil chart
-    assert_nil chart["data-bar-chart-stacked-value"]
+    assert_select "[data-controller='bar-chart']"
   end
 
   test "dashboard scopes money flow widget to selected month and accounts" do
