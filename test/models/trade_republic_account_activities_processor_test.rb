@@ -2386,6 +2386,21 @@ class TradeRepublicAccountActivitiesProcessorTest < ActiveSupport::TestCase
     assert_equal BigDecimal("300"), withdrawal.amount
   end
 
+  test "PEA books the pay-in of a savings plan as a contribution" do
+    pea_provider, pea_sure = create_linked_pea_account!
+    cash_provider, cash_sure = create_linked_cash_account!
+    pay_in = pea_transfer_event.merge(id: "evt_pea_pay_in", eventType: "PEA_SAVINGS_PLAN_PAY_IN")
+    pea_provider.update!(raw_timeline_payload: [ pay_in ])
+    cash_provider.update!(raw_timeline_payload: [ pay_in ])
+
+    process_all(pea_provider, cash_provider)
+
+    contribution = pea_sure.entries.find_by(external_id: "trade_republic_event_evt_pea_pay_in")
+    withdrawal = cash_sure.entries.find_by(external_id: "trade_republic_event_evt_pea_pay_in")
+    assert_equal BigDecimal("-300"), contribution.amount
+    assert_equal BigDecimal("300"), withdrawal.amount
+  end
+
   test "PEA moves its trades off the primary portfolio unless the user edited them" do
     pea_provider, pea_sure = create_linked_pea_account!
     @tr_account.update!(kind: "portfolio", raw_timeline_payload: [ pea_buy_event ])

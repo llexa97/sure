@@ -14,7 +14,8 @@ module TradeRepublicAccount::DataHelpers
 
   # Moves cash from the primary cash account into the PEA. Both accounts
   # book it: an outflow on the primary side, a contribution on the PEA.
-  PEA_TRANSFER_EVENT_TYPES = %w[PEA_DEPOSIT_DEBIT].freeze
+  # The second type funds a savings plan's execution.
+  PEA_TRANSFER_EVENT_TYPES = %w[PEA_DEPOSIT_DEBIT PEA_SAVINGS_PLAN_PAY_IN].freeze
 
   class << self
     # Portfolio is the full timeline; cash is a filtered subset. Prefer portfolio
