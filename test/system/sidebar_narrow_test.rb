@@ -14,7 +14,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     assert_left_sidebar_width 240
 
     totals = page.evaluate_script(<<~JS)
-      Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary p.privacy-sensitive"))
+      Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary p.privacy-sensitive"))
         .filter((p) => p.offsetParent)
         .map((p) => { const r = p.getBoundingClientRect(); return { right: Math.round(r.right), lines: Math.round(r.height / parseFloat(getComputedStyle(p).lineHeight)) } })
     JS
@@ -24,7 +24,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     assert_equal 1, totals.map { |total| total["right"] }.uniq.size, "the group totals don't line up: #{totals.inspect}"
 
     names = page.evaluate_script(<<~JS)
-      Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary span.font-medium"))
+      Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary span.font-medium"))
         .filter((span) => span.offsetParent)
         .map((span) => ({ name: span.textContent.trim(), title: span.title, ellipsis: getComputedStyle(span).textOverflow === "ellipsis", cut: span.scrollWidth > span.clientWidth }))
     JS
@@ -73,7 +73,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
 
     # The styles a slide puts on the name, as the cached copy keeps them.
     page.execute_script(<<~JS, cut["name"])
-      const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary span.font-medium"))
+      const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary span.font-medium"))
         .find((s) => s.offsetParent && s.textContent.trim() === arguments[0]);
       span.style.textOverflow = "clip";
       span.querySelector("[data-sidebar-name-marquee-target='text']").style.display = "inline-block";
@@ -91,7 +91,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     end
     restored = page.evaluate_script(<<~JS, cut["name"])
       (() => {
-        const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary span.font-medium"))
+        const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary span.font-medium"))
           .find((s) => s.offsetParent && s.textContent.trim() === arguments[0]);
         return { ellipsis: getComputedStyle(span).textOverflow === "ellipsis", cut: span.scrollWidth > span.clientWidth };
       })()
@@ -125,7 +125,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     cut = visible_group_names.find { |name| name["cut"] }
     assert cut, "expected a long group name to be cut at this width"
     page.execute_script(<<~JS, cut["name"])
-      Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary"))
+      Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary"))
         .find((s) => s.offsetParent && s.querySelector("span.font-medium").textContent.trim() === arguments[0])
         .focus({ focusVisible: true });
     JS
@@ -199,7 +199,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     # click ends there (the summary listens for it).
     def pointer_up(name, type)
       page.execute_script(<<~JS, name, type)
-        const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary span.font-medium"))
+        const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary span.font-medium"))
           .find((s) => s.offsetParent && s.textContent.trim() === arguments[0]);
         span.closest("summary").dispatchEvent(new PointerEvent("pointerup", { pointerType: arguments[1], bubbles: true }));
       JS
@@ -224,14 +224,14 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     end
 
     def group_summary(name)
-      all("#sidebar-scroll [data-group-key] summary").find { |summary| summary.visible? && summary.find("span.font-medium").text.strip == name }
+      all("#sidebar-scroll [data-group-key] > details > summary").find { |summary| summary.visible? && summary.find("span.font-medium").text.strip == name }
     end
 
     # A real tap (Chrome DevTools touch input) on the group's name.
     def tap_group(name)
       point = page.evaluate_script(<<~JS, name)
         (() => {
-          const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary span.font-medium"))
+          const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary span.font-medium"))
             .find((s) => s.offsetParent && s.textContent.trim() === arguments[0]);
           const r = span.getBoundingClientRect();
           return [r.left + 10, r.top + r.height / 2];
@@ -244,7 +244,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
     def marquee(name)
       page.evaluate_script(<<~JS, name)
         (() => {
-          const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary span.font-medium"))
+          const span = Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary span.font-medium"))
             .find((s) => s.offsetParent && s.textContent.trim() === arguments[0]);
           const text = span.querySelector("[data-sidebar-name-marquee-target='text']");
           return { running: text.getAnimations().some((a) => a.playState === "running"),
@@ -256,7 +256,7 @@ class SidebarNarrowTest < ApplicationSystemTestCase
 
     def visible_group_names
       page.evaluate_script(<<~JS)
-        Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] summary"))
+        Array.from(document.querySelectorAll("#sidebar-scroll [data-group-key] > details > summary"))
           .filter((summary) => summary.offsetParent)
           .map((summary) => {
             const span = summary.querySelector("span.font-medium");

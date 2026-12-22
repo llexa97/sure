@@ -236,8 +236,8 @@ class AccountsTest < ApplicationSystemTestCase
         begin
           within_testid("account-sidebar-tabs") do
             click_on "All"
-            details = find("details", text: Accountable.from_type(accountable_type).display_name)
-            details.click unless details[:open]
+            details = find("[data-group-key='#{accountable_type.underscore}'] > details")
+            details.find(":scope > summary").click unless details[:open]
             assert_text account_name
           end
           return
