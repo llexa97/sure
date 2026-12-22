@@ -4,6 +4,9 @@ class Provider::GocardlessAdapter < Provider::Base
   include Provider::Configurable
 
   Provider::Factory.register("GocardlessAccount", self)
+  declares_connection key: "gocardless", name: "GoCardless",
+                      metadata: { region: "EU", kinds: %w[Bank], maturity: :beta, logo_text: "GC", logo_color: "#1c1b18", domain: "gocardless.com" },
+                      lists: { accounts_index: ->(items) { items.active.ordered.includes(:gocardless_accounts, :accounts) } }
 
   configure do
     description <<~DESC

@@ -80,7 +80,7 @@ class TradeRepublicItem < ApplicationRecord
   def process_accounts
     return [] if trade_republic_accounts.empty?
 
-    # Portfolio, Crypto and PEA before cash so Saveback trades exist before cash
+    # Portfolio and Crypto before cash so Saveback trades exist before cash
     # reconciliation removes legacy Saveback withdrawals in the same
     # process_accounts pass, and cash settlements find the trade they link to.
     # The accounts are processed without a spanning transaction: each pass
@@ -184,8 +184,8 @@ class TradeRepublicItem < ApplicationRecord
   end
 
   def data_quality_summary
-    positions = trade_republic_accounts.where(kind: "portfolio").flat_map { |account| Array(account.raw_positions_payload) }
-    portfolio_events = trade_republic_accounts.where(kind: "portfolio").flat_map { |account| Array(account.raw_timeline_payload) }
+    positions = trade_republic_accounts.where(kind: %w[portfolio pea]).flat_map { |account| Array(account.raw_positions_payload) }
+    portfolio_events = trade_republic_accounts.where(kind: %w[portfolio pea]).flat_map { |account| Array(account.raw_timeline_payload) }
     cash_events = trade_republic_accounts.where(kind: "cash").flat_map { |account| Array(account.raw_timeline_payload) }
     unique_events = TradeRepublicAccount::DataHelpers.unique_timeline_events(portfolio_events, cash_events)
     hash_positions = positions.select { |position| position.is_a?(Hash) }

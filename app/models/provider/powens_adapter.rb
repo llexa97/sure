@@ -4,6 +4,9 @@ class Provider::PowensAdapter < Provider::Base
   include Provider::Configurable
 
   Provider::Factory.register("PowensAccount", self)
+  declares_connection key: "powens", name: "Powens",
+                      metadata: { region: "EU", kinds: %w[Bank Investment], maturity: :beta, logo_text: "PW", logo_color: "#2563eb", domain: "powens.com" },
+                      lists: { accounts_index: ->(items) { items.active.ordered.includes(:powens_accounts, :accounts) } }
 
   configure do
     description <<~DESC

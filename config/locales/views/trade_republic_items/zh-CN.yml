@@ -21,6 +21,7 @@ zh-CN:
       session_expires_in: "登录将在 %{time}后过期（%{at}）。"
       error: "错误"
       synced: "%{time}前同步。%{summary}。"
+      synced_without_summary: "%{time}前同步。"
       never_synced: "从未同步。"
       setup_accounts: "设置账户"
       delete: "删除"
@@ -76,7 +77,6 @@ zh-CN:
         account_type_investment: "投资组合"
         account_type_cash: "现金账户"
         account_type_crypto: "加密货币账户"
-        account_type_pea: "PEA 账户"
         account_summary: "%{account_type} • 余额：%{balance}"
         account_id: "账户 ID：%{account_id}"
       link_existing:

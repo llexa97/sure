@@ -1,4 +1,4 @@
-<%# locals: (account:, account_group:, sortable: false, reconciliation_indicators: {}) %>
+<%# locals: (account:, account_group:, copy:, sortable: false) %>
 
 <%# Rows become draggable only in sort mode (account-sort-mode). %>
 <%= tag.div class: "flex items-center gap-1 rounded-lg",
@@ -30,7 +30,9 @@
               ),
               data: page_active?(account_path(account)) ? { active_account: true } : {},
               title: account.name do %>
-    <%= render "accounts/logo", account: account, size: "sm", color: account_group.color, reconciliation_indicator: reconciliation_indicators[account.id] %>
+    <%= tag.span id: sidebar_logo_wrapper_id(copy, account, account_group.color), class: "shrink-0", data: kept_element_data do %>
+      <%= render "accounts/logo", account: account, size: "sm", color: account_group.color %>
+    <% end %>
 
     <div class="min-w-0 grow">
       <div class="flex items-center gap-2 mb-0.5">
@@ -44,13 +46,16 @@
 
     <div class="ml-auto text-right grow h-10">
       <%= tag.p format_money(account.balance_money), class: "text-sm font-medium text-primary whitespace-nowrap privacy-sensitive" %>
-      <%= turbo_frame_tag dom_id(account, :sparkline),
-                          src: sparkline_account_path(account, v: sidebar_sparkline_versions(Current.family)[account.id]),
-                          loading: "lazy",
-                          data: sparkline_frame_data do %>
-        <div class="flex items-center w-8 h-4 ml-auto">
-          <div class="w-6 h-px bg-loader"></div>
-        </div>
+      <% account_version = sidebar_sparkline_versions(Current.family)[account.id] %>
+      <%= tag.div id: sidebar_sparkline_wrapper_id(copy, account.id, account_version), data: kept_element_data do %>
+        <%= turbo_frame_tag dom_id(account, :sparkline),
+                            src: sparkline_account_path(account, v: account_version),
+                            loading: "lazy",
+                            data: sparkline_frame_data do %>
+          <div class="flex items-center w-8 h-4 ml-auto">
+            <div class="w-6 h-px bg-loader"></div>
+          </div>
+        <% end %>
       <% end %>
     </div>
   <% end %>

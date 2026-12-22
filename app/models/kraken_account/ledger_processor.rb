@@ -26,6 +26,9 @@ class KrakenAccount::LedgerProcessor
   # swept position stayed on the books at its pre-sweep quantity forever.
   SUPPORTED_TYPES = %w[deposit withdrawal staking earn fee spend receive].freeze
 
+  # The two sides of a conversion, sharing a refid.
+  CONVERSION_TYPES = %w[spend receive].freeze
+
   # Types whose fee is charged on top of a movement with an external counterparty,
   # and so must stay a separate entry for transfer matching to work.
   SPLIT_FEE_TYPES = %w[deposit withdrawal].freeze
@@ -35,6 +38,15 @@ class KrakenAccount::LedgerProcessor
 
   # Kraken Earn internal subtypes that represent fund movements, not income.
   EARN_INTERNAL_SUBTYPES = %w[allocation deallocation].freeze
+
+  # The ids a `spend` or `receive` row's conversion trade can be imported
+  # under: the bare refid when it moved one asset, the refid and the row's own
+  # id when it moved several. Empty for a row that belongs to no conversion.
+  def self.conversion_external_ids(ledger_id, ledger)
+    return [] unless CONVERSION_TYPES.include?(ledger["type"].to_s.downcase) && ledger["refid"].present?
+
+    [ "kraken_conversion_#{ledger['refid']}", "kraken_conversion_#{ledger['refid']}_#{ledger_id}" ]
+  end
 
   def initialize(kraken_account)
     @kraken_account = kraken_account
@@ -143,7 +155,7 @@ class KrakenAccount::LedgerProcessor
     # row-by-row import.
     def conversion_groups
       raw_ledgers
-        .select { |_id, ledger| %w[spend receive].include?(ledger["type"].to_s.downcase) && ledger["refid"].present? }
+        .select { |_id, ledger| CONVERSION_TYPES.include?(ledger["type"].to_s.downcase) && ledger["refid"].present? }
         .group_by { |_id, ledger| ledger["refid"].to_s }
         .filter_map do |refid, rows|
           legs = rows.map { |ledger_id, ledger| conversion_leg(ledger_id, ledger) }
@@ -156,7 +168,7 @@ class KrakenAccount::LedgerProcessor
           next unless fiat_types.one? && crypto_types.one? && fiat_types != crypto_types
 
           crypto_legs.sort_by! { |leg| leg[:ledger_id] }
-          external_ids = crypto_legs.map { |leg| conversion_external_id(refid, leg, crypto_legs.size) }
+          external_ids = crypto_legs.map { |leg| conversion_external_id(leg, crypto_legs.size) }
           {
             refid: refid, buy: fiat_types.first == "spend",
             fiat_legs: fiat_legs, crypto_legs: crypto_legs, external_ids: external_ids
@@ -176,10 +188,9 @@ class KrakenAccount::LedgerProcessor
 
     # A single purchase keeps the bare refid, the id conversions were first
     # imported under; a basket needs one id per asset it bought or sold.
-    def conversion_external_id(refid, crypto_leg, crypto_leg_count)
-      return "kraken_conversion_#{refid}" if crypto_leg_count == 1
-
-      "kraken_conversion_#{refid}_#{crypto_leg[:ledger_id]}"
+    def conversion_external_id(crypto_leg, crypto_leg_count)
+      single, basket = self.class.conversion_external_ids(crypto_leg[:ledger_id], crypto_leg[:ledger])
+      crypto_leg_count == 1 ? single : basket
     end
 
     # A basket's fiat legs carry no link to the asset each one paid for, so
@@ -207,7 +218,7 @@ class KrakenAccount::LedgerProcessor
       Entry.transaction do
         crypto_legs.each_with_index do |leg, index|
           upsert_conversion_trade(
-            external_id: conversion_external_id(group[:refid], leg, group[:crypto_legs].size),
+            external_id: conversion_external_id(leg, group[:crypto_legs].size),
             existing: existing, group: group, leg: leg, security: securities[leg[:ledger_id]],
             currency: currency, cash: cash_shares[index], gross: gross_shares[index], fee: fee_shares[index]
           )

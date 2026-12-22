@@ -54,9 +54,8 @@ module Assistant::Configurable
 
   class_methods do
     def config_for(chat)
-      family = chat.user.family
-      preferred_currency = Money::Currency.new(family.currency)
-      preferred_date_format = family.date_format
+      preferred_currency = Money::Currency.new(chat.user.family.currency)
+      preferred_date_format = chat.user.family.date_format
 
       if chat.user.ui_layout_intro?
         {
@@ -69,10 +68,6 @@ module Assistant::Configurable
           functions: default_functions(chat.user)
         }
       end
-    end
-
-    def default_instructions_for(family)
-      default_instructions(Money::Currency.new(family.currency), family.date_format)
     end
 
     private

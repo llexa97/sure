@@ -20,6 +20,7 @@ de:
       session_expires_in: "Anmeldung läuft in %{time} ab (%{at})."
       error: "Fehler"
       synced: "Vor %{time} synchronisiert. %{summary}."
+      synced_without_summary: "Vor %{time} synchronisiert."
       setup_accounts: "Konten einrichten"
       delete: "Löschen"
       accounts_need_setup: "Konto muss eingerichtet werden"
@@ -76,7 +77,6 @@ de:
         account_type_investment: "Investment-Portfolio"
         account_type_cash: "Cash-Konto"
         account_type_crypto: "Krypto-Konto"
-        account_type_pea: "PEA-Konto"
       link_existing:
         description: "Alternativ kannst du das gefundene Trade-Republic-Konto mit einem bestehenden manuellen Investmentkonto verknüpfen."
         manual_account_option: "%{name} (%{balance})"

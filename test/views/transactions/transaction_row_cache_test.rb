@@ -63,6 +63,14 @@ class Transactions::TransactionRowCacheTest < ActionView::TestCase
     assert_not_equal base, row_key
   end
 
+  test "the key changes when manual reconciliation is toggled" do
+    base = row_key
+
+    Current.family.update!(manual_reconciliation: true)
+
+    assert_not_equal base, row_key
+  end
+
   test "renaming the merchant renders the row fresh, a balance sync does not" do
     merchant = merchants(:netflix)
     @transaction.update!(merchant: merchant)
@@ -139,6 +147,14 @@ class Transactions::TransactionRowCacheTest < ActionView::TestCase
 
     with_env_overrides("BUILD_COMMIT_SHA" => "abc1234") do
       assert_not_equal base, row_key
+    end
+  end
+
+  test "cached rows preserve the current filtered drawer context" do
+    [ false, true, false ].each do |filtered|
+      html = render(partial: "transactions/transaction", locals: { entry: @entry.reload, view_ctx: "account", is_filtered: filtered })
+      link = Nokogiri::HTML.fragment(html).at_css("a[data-clickable-row-target='link']")
+      assert_equal filtered.to_s, Rack::Utils.parse_nested_query(URI.parse(link["href"]).query)["is_filtered"]
     end
   end
 
