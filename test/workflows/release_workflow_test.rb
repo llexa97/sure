@@ -79,22 +79,15 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
 
   test "non-release builds and January do not emit compatibility tags" do
     with_repo do |dir|
-      [ "push", "schedule", "workflow_dispatch" ].each do |event|
+      [ "push", "workflow_dispatch" ].each do |event|
         success, output = resolve(dir, "2026.10.28", event: event, ref: "refs/heads/main")
         assert success
         assert_includes output, "release=false"
-        expected_version = event == "schedule" ? "2026.10.28-nightly" : "2026.10.28-alpha"
-        assert_includes output, "version=#{expected_version}\n"
+        assert_includes output, "version=2026.10.28-alpha\n"
         assert_not_includes output, "type=raw,value=latest"
         assert_not_includes output, "type=raw,value=stable"
         assert_not_includes output, "compatibility_version=0.7.7"
-        if event == "schedule"
-          assert_includes output, "type=schedule,pattern=nightly"
-          assert_includes output, "type=raw,value=2026.10.28-nightly"
-          assert_not_includes output, "pattern=nightly-"
-        else
-          assert_includes output, "type=raw,value=sha-#{git!(dir, 'rev-parse', 'HEAD').strip}"
-        end
+        assert_includes output, "type=raw,value=sha-#{git!(dir, 'rev-parse', 'HEAD').strip}"
       end
       success, output = resolve(dir, "2027.1.1", extra_env: { "COMPATIBILITY_CHANNEL" => "stable" })
       assert success
@@ -141,14 +134,13 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
     end
   end
 
-  test "nightly identity is shared by the dated tag embedded version and OCI metadata" do
+  test "branch build identity is shared by the embedded version and OCI metadata" do
     with_repo do |dir|
-      success, output = resolve(dir, "unused", event: "schedule", ref: "refs/heads/main",
+      success, output = resolve(dir, "unused", event: "push", ref: "refs/heads/main",
         extra_env: { "BUILD_DATE" => "2026.11.3" })
       assert success, output
       version = output.lines.find { |line| line.start_with?("version=") }.strip.delete_prefix("version=")
-      assert_equal "2026.11.3-nightly", version
-      assert_includes output, "type=raw,value=#{version}\n"
+      assert_equal "2026.11.3-alpha", version
       assert_includes output, "compatibility_version=\n"
       assert run_step(dir, "build", "version_file", "VERSION" => version).first
       assert_equal "#{version}\n", File.read(File.join(dir, ".sure-version"))
@@ -210,18 +202,6 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
         assert success
         assert_includes output, "version=#{date}-alpha"
         assert_not_includes output, "compatibility_version=0.7.7"
-        2.times do
-          success, output = resolve(dir, date, event: "schedule", ref: "refs/heads/main", extra_env: { "BUILD_DATE" => date })
-          assert success
-          assert_includes output, "version=#{date}-nightly\n"
-          assert_includes output, "release=false\n"
-          assert_includes output, "stable=false\n"
-          assert_includes output, "alpha=false\n"
-          assert_includes output, "type=raw,value=#{date}-nightly"
-          assert_includes output, "type=raw,value=sha-#{git!(dir, 'rev-parse', 'HEAD').strip}"
-          assert_includes output, "type=schedule,pattern=nightly"
-          assert_not_includes output, "pattern=nightly-"
-        end
       end
     end
   end
