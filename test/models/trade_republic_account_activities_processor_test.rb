@@ -2409,6 +2409,25 @@ class TradeRepublicAccountActivitiesProcessorTest < ActiveSupport::TestCase
     assert_nil pea_sure.entries.find_by(external_id: "trade_republic_event_evt_pea_edited")
   end
 
+  test "PEA drops a settlement counterpart left next to its trade unless the user edited it" do
+    pea_provider, pea_sure = create_linked_pea_account!
+    leftover, edited = %w[evt_pea_buy evt_pea_edited].map do |event_id|
+      pea_sure.entries.create!(
+        name: "Settlement", date: Date.new(2026, 7, 15), amount: -300, currency: "EUR",
+        external_id: "trade_republic_settlement_#{event_id}", source: "trade_republic", entryable: Transaction.new
+      )
+    end
+    edited.mark_user_modified!
+    pea_provider.update!(raw_timeline_payload: [ pea_transfer_event, pea_buy_event ])
+
+    process_all(pea_provider)
+
+    assert_not Entry.exists?(leftover.id)
+    assert Entry.exists?(edited.id)
+    assert_not_nil pea_sure.entries.find_by(external_id: "trade_republic_event_evt_pea_buy")
+    assert_not_nil pea_sure.entries.find_by(external_id: "trade_republic_event_evt_pea_transfer")
+  end
+
   test "PEA keeps the primary copy while it has no entry of its own" do
     pea_provider, pea_sure = create_linked_pea_account!
     @tr_account.update!(raw_timeline_payload: [ pea_buy_event ])

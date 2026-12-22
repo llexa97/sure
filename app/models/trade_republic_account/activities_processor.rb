@@ -876,7 +876,11 @@ class TradeRepublicAccount::ActivitiesProcessor
     # Runs last, after this run removed stale cash entries and the portfolio
     # run removed stale trades: a counterpart without both would put cash on
     # the portfolio again.
+    #
+    # The PEA settles its trades on its own cash and keeps no counterpart. One
+    # left there would offset the trade's cash movement.
     def reconcile_settlement_counterparts!
+      return reconcile_settlement_counterparts_on!(account, []) if @trade_republic_account.pea?
       return unless @trade_republic_account.cash?
 
       settlement_ids = account.entries
