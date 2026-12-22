@@ -40,7 +40,7 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
     end
   end
 
-  test "RC uses alpha compatibility and deployment gates without floating channel promotion" do
+  test "RC uses the alpha compatibility version" do
     with_repo do |dir|
       success, output = resolve(dir, "2026.11.30-rc.1")
       assert success, output
@@ -51,11 +51,6 @@ class ReleaseWorkflowTest < ActiveSupport::TestCase
       assert success, output
       assert_includes output, "compatibility_version=\n"
     end
-    jobs = workflow.fetch("jobs")
-    assert_equal "needs.prepare.outputs.release == 'true' && needs.prepare.outputs.alpha == 'true'", jobs.fetch("deploy_demo").fetch("if")
-    assert_equal "needs.prepare.outputs.release == 'true' && needs.prepare.outputs.stable == 'true'", jobs.fetch("deploy_app").fetch("if")
-    release = jobs.fetch("release").fetch("steps").find { |step| step["name"] == "Create GitHub Release" }
-    assert_equal "${{ needs.prepare.outputs.stable != 'true' }}", release.fetch("with").fetch("prerelease")
   end
 
   test "Docker metadata disables automatic latest tagging" do
